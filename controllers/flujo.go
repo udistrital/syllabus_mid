@@ -145,6 +145,37 @@ func (c *FlujoController) MisAsignaciones() {
 	c.ServeJSON()
 }
 
+// CrearPropuesta ...
+// @router /crear-propuesta [post]
+func (c *FlujoController) CrearPropuesta() {
+	defer errorhandler.HandlePanic(&c.Controller)
+	respuesta := services.CrearPropuestaSyllabus(c.Ctx.Request.Context(), c.Ctx.Input.RequestBody)
+	c.Data["json"] = respuesta
+	c.Ctx.Output.SetStatus(respuesta.Status)
+	c.ServeJSON()
+}
+
+// AsignarPropuesta ...
+// @router /propuesta/:id/asignar [put]
+func (c *FlujoController) AsignarPropuesta() {
+	defer errorhandler.HandlePanic(&c.Controller)
+	respuesta := services.AsignarPropuestaSyllabus(c.Ctx.Request.Context(),
+		c.Ctx.Input.Param(":id"), c.Ctx.Input.RequestBody)
+	c.Data["json"] = respuesta
+	c.Ctx.Output.SetStatus(respuesta.Status)
+	c.ServeJSON()
+}
+
+// MisPropuestas ...
+// @router /mis-propuestas [get]
+func (c *FlujoController) MisPropuestas() {
+	defer errorhandler.HandlePanic(&c.Controller)
+	respuesta := services.MisPropuestasAsignadasSyllabus(c.Ctx.Request.Context(), c.GetString("documento"))
+	c.Data["json"] = respuesta
+	c.Ctx.Output.SetStatus(respuesta.Status)
+	c.ServeJSON()
+}
+
 // BuscarDocente ...
 // @router /docente [get]
 func (c *FlujoController) BuscarDocente() {

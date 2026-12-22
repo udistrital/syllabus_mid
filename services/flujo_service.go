@@ -625,6 +625,196 @@ func MisAsignacionesSyllabus(ctx context.Context, documento string) requestrespo
 	return requestresponse.APIResponseDTO(true, http.StatusOK, drafts, "Asignaciones del docente")
 }
 
+// arma el documento de una propuesta
+func buildPropuestaPayload(req models.CrearPropuestaRequest, coord models.Identidad) map[string]any {
+	return map[string]any{
+		"es_propuesta":             true,
+		"espacio_academico_id":     0,
+		"activo":                   false,
+		"proyecto_curricular_ids":  req.ProyectoCurricularIds,
+		"plan_estudios_ids":        req.PlanEstudiosIds,
+		"propuesta_nombre":         req.PropuestaNombre,
+		"propuesta_creditos":       req.PropuestaCreditos,
+		"propuesta_htd":            req.PropuestaHTD,
+		"propuesta_htc":            req.PropuestaHTC,
+		"propuesta_hta":            req.PropuestaHTA,
+		"propuesta_tipo":           req.PropuestaTipo,
+		"propuesta_clasificacion":  req.PropuestaClasificacion,
+		"propuesta_area_formacion": req.PropuestaAreaFormacion,
+		"propuesta_modalidad":      req.PropuestaModalidad,
+		"propuesta_caracter":       req.PropuestaCaracter,
+		"tercero_id":               coord.TerceroId,
+		"creado_por":               coord.TerceroId,
+	}
+}
+
+// Bloque "asignacion" de una propuesta
+func buildAsignacionPropuesta(req models.AsignarPropuestaDocenteRequest,
+	coord models.Identidad, docenteTercero *models.Tercero) map[string]any {
+	return map[string]any{
+		"asignado_a":             docenteTercero.Id,
+		"asignado_a_documento":   req.DocumentoDocente,
+		"asignado_por":           coord.TerceroId,
+		"asignado_por_documento": coord.Documento,
+		"fecha_asignacion":       time.Now().UTC().Format(time.RFC3339),
+		"fecha_limite":           req.FechaLimite,
+		"observacion":            req.Observacion,
+	}
+}
+
+// Crea propuesta de syllabus para un espacio con la caracterización diligenciada manualmente y sin asignación
+func CrearPropuestaSyllabus(ctx context.Context, body []byte) requestresponse.APIResponse {
+	var req models.CrearPropuestaRequest
+	if err := json.Unmarshal(body, &req); err != nil {
+		return respErr(http.StatusBadRequest, "La petición no tiene un cuerpo JSON válido")
+	}
+	req.PropuestaNombre = strings.TrimSpace(req.PropuestaNombre)
+	req.PropuestaClasificacion = strings.TrimSpace(req.PropuestaClasificacion)
+	req.PropuestaAreaFormacion = strings.TrimSpace(req.PropuestaAreaFormacion)
+	req.PropuestaModalidad = strings.TrimSpace(req.PropuestaModalidad)
+	req.PropuestaCaracter = strings.TrimSpace(req.PropuestaCaracter)
+
+	if req.PropuestaNombre == "" {
+		return respErr(http.StatusBadRequest, "El nombre de la asignatura es obligatorio")
+	}
+	if req.PropuestaCreditos < 1 {
+		return respErr(http.StatusBadRequest, "Los créditos deben ser al menos 1")
+	}
+	if req.PropuestaHTD < 0 || req.PropuestaHTC < 0 || req.PropuestaHTA < 0 {
+		return respErr(http.StatusBadRequest, "Las horas HTD/HTC/HTA no pueden ser negativas")
+	}
+	if req.PropuestaTipo != "ASIGNATURA" && req.PropuestaTipo != "CATEDRA" {
+		return respErr(http.StatusBadRequest, "El tipo de espacio debe ser ASIGNATURA o CATEDRA")
+	}
+	if req.PropuestaClasificacion == "" || req.PropuestaAreaFormacion == "" ||
+		req.PropuestaModalidad == "" || req.PropuestaCaracter == "" {
+		return respErr(http.StatusBadRequest, "La caracterización del espacio está incompleta")
+	}
+	if len(req.ProyectoCurricularIds) == 0 || len(req.PlanEstudiosIds) == 0 {
+		return respErr(http.StatusBadRequest,
+			"Faltan el proyecto curricular y el plan de estudios")
+	}
+
+	coord, err := utils.ResolverIdentidad(ctx, req.Documento)
+	if err != nil {
+		return apiError(err)
+	}
+
+	ok, err := utils.EsCoordinadorDePrograma(ctx, coord.Documento, req.ProyectoCurricularIds)
+	if err != nil {
+		return apiError(err)
+	}
+	if !ok {
+		return respErr(http.StatusForbidden, "No es coordinador del programa indicado")
+	}
+
+	// Evita duplicados de propuesta con el mismo nombre en el mismo programa (insensible a mayúsculas).
+	existentes, err := utils.GetPropuestasPorPrograma(ctx, req.ProyectoCurricularIds[0])
+	if err != nil {
+		return apiError(err)
+	}
+	for _, p := range existentes {
+		if nombre, _ := p["propuesta_nombre"].(string); strings.EqualFold(nombre, req.PropuestaNombre) {
+			return respErr(http.StatusConflict,
+				"Ya existe una propuesta con ese nombre en el programa")
+		}
+	}
+
+	created, err := utils.PostSyllabus(ctx, buildPropuestaPayload(req, coord))
+	if err != nil {
+		return apiError(err)
+	}
+	return requestresponse.APIResponseDTO(true, http.StatusCreated, created,
+		"Propuesta creada")
+}
+
+// Asigna una propuesta existente a un docente. Vive en el bloque "asignacion",
+func AsignarPropuestaSyllabus(ctx context.Context, id string, body []byte) requestresponse.APIResponse {
+	var req models.AsignarPropuestaDocenteRequest
+	if err := json.Unmarshal(body, &req); err != nil {
+		return respErr(http.StatusBadRequest, "La petición no tiene un cuerpo JSON válido")
+	}
+	if id == "" {
+		return respErr(http.StatusBadRequest, "El identificador de la propuesta es obligatorio")
+	}
+	if req.DocumentoDocente == "" {
+		return respErr(http.StatusBadRequest, "El documento del docente es obligatorio")
+	}
+	if req.FechaLimite == "" {
+		return respErr(http.StatusBadRequest, "La fecha límite es obligatoria")
+	}
+
+	coord, err := utils.ResolverIdentidad(ctx, req.Documento)
+	if err != nil {
+		return apiError(err)
+	}
+
+	propuesta, err := utils.GetSyllabusPorId(ctx, id)
+	if err != nil {
+		return apiError(err)
+	}
+	if propuesta == nil {
+		return respErr(http.StatusNotFound, "No existe la propuesta indicada")
+	}
+	if esPropuesta, _ := propuesta["es_propuesta"].(bool); !esPropuesta {
+		return respErr(http.StatusBadRequest, "El documento indicado no es una propuesta")
+	}
+	if _, yaAsignada := propuesta["asignacion"]; yaAsignada {
+		return respErr(http.StatusConflict, "La propuesta ya tiene un docente asignado")
+	}
+
+	docenteTercero, err := utils.GetTerceroByDocumento(ctx, req.DocumentoDocente)
+	if err != nil {
+		return apiError(err)
+	}
+	if docenteTercero == nil {
+		return respErr(http.StatusNotFound,
+			fmt.Sprintf("No se encontró un tercero activo con documento %s", req.DocumentoDocente))
+	}
+	docenteActivo, err := utils.GetDocenteActivoByDocumento(ctx, req.DocumentoDocente)
+	if err != nil {
+		return apiError(err)
+	}
+	if docenteActivo == nil {
+		return respErr(http.StatusNotFound,
+			fmt.Sprintf("El tercero con documento %s existe, pero no está registrado como docente activo",
+				req.DocumentoDocente))
+	}
+
+	ok, err := utils.EsCoordinadorDePrograma(ctx, coord.Documento,
+		utils.SyllabusIntSlice(propuesta, "proyecto_curricular_ids"))
+	if err != nil {
+		return apiError(err)
+	}
+	if !ok {
+		return respErr(http.StatusForbidden, "No es coordinador del programa de la propuesta")
+	}
+
+	// El CRUD elimina los campos protegidos del PUT
+	delete(propuesta, "_id")
+	propuesta["asignacion"] = buildAsignacionPropuesta(req, coord, docenteTercero)
+	updated, err := utils.PutSyllabusContenido(ctx, id, propuesta)
+	if err != nil {
+		return apiError(err)
+	}
+	return requestresponse.APIResponseDTO(true, http.StatusOK, updated,
+		"Propuesta asignada al docente")
+}
+
+// Lista las propuestas asignadas
+func MisPropuestasAsignadasSyllabus(ctx context.Context, documento string) requestresponse.APIResponse {
+	ident, err := utils.ResolverIdentidad(ctx, documento)
+	if err != nil {
+		return apiError(err)
+	}
+	propuestas, err := utils.GetPropuestasAsignadasPorDocente(ctx, ident.Documento, ident.TerceroId)
+	if err != nil {
+		return apiError(err)
+	}
+	return requestresponse.APIResponseDTO(true, http.StatusOK, propuestas,
+		"Propuestas asignadas al docente")
+}
+
 // BuscarDocente resuelve un tercero a partir del número de identificación.
 func BuscarDocente(ctx context.Context, documento string) requestresponse.APIResponse {
 	documento = strings.TrimSpace(documento)
