@@ -124,6 +124,62 @@ func GetBorradoresPorDocente(ctx context.Context, documento string, terceroId in
 	return resultado, nil
 }
 
+// Devuelve las propuestas asignadas a un docente, por documento o por tercero_id.
+// Consulta el bloque "asignacion"
+func GetPropuestasAsignadasPorDocente(ctx context.Context, documento string, terceroId int) ([]map[string]any, error) {
+	resultado := make([]map[string]any, 0)
+	vistos := map[string]bool{}
+
+	agregar := func(items []map[string]any) {
+		for _, item := range items {
+			id := asString(item["_id"])
+			if id != "" && vistos[id] {
+				continue
+			}
+			if id != "" {
+				vistos[id] = true
+			}
+			resultado = append(resultado, item)
+		}
+	}
+
+	if documento != "" {
+		items, err := doGetSyllabusList(ctx,
+			fmt.Sprintf("es_propuesta:true,asignacion.asignado_a_documento:%s", documento), 200)
+		if err != nil {
+			return nil, err
+		}
+		agregar(items)
+	}
+	if terceroId > 0 {
+		items, err := doGetSyllabusList(ctx,
+			fmt.Sprintf("es_propuesta:true,asignacion.asignado_a:%d", terceroId), 200)
+		if err != nil {
+			return nil, err
+		}
+		agregar(items)
+	}
+	return resultado, nil
+}
+
+// Devuelve las propuestas registradas para un programa
+func GetPropuestasPorPrograma(ctx context.Context, proyectoId int) ([]map[string]any, error) {
+	return doGetSyllabusList(ctx,
+		fmt.Sprintf("proyecto_curricular_id:%d,es_propuesta:true", proyectoId), 200)
+}
+
+// Obtiene un documento de syllabus por su _id.
+func GetSyllabusPorId(ctx context.Context, id string) (map[string]any, error) {
+	list, err := doGetSyllabusList(ctx, "_id:"+id, 1)
+	if err != nil {
+		return nil, err
+	}
+	if len(list) == 0 {
+		return nil, nil
+	}
+	return list[0], nil
+}
+
 // PostSyllabus crea una nueva versión (borrador o publicación) del syllabus.
 func PostSyllabus(ctx context.Context, payload any) (map[string]any, error) {
 	var resp crudResponse

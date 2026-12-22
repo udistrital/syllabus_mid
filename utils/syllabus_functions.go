@@ -583,19 +583,16 @@ func EsPropuesta(syllabusData map[string]interface{}) bool {
 	return ok && esPropuesta
 }
 
-// BuildSpaceDataDesdePropuesta arma los datos de identificación del espacio
-// académico con la información manual capturada en la propuesta. Los campos que
-// dependen del espacio real (código, distribución de horas y naturaleza) quedan
-// vacíos porque el espacio todavía no existe.
+// Arma los datos de identificación del espacio con la información manual capturada en la propuesta
 func BuildSpaceDataDesdePropuesta(syllabusData map[string]interface{}) map[string]interface{} {
 	return map[string]interface{}{
 		"nombre_espacio_academico": asString(syllabusData["propuesta_nombre"]),
 		"num_creditos":             asString(syllabusData["propuesta_creditos"]),
 		"cod_espacio_academico":    "",
-		"htd":                      "",
-		"htc":                      "",
-		"hta":                      "",
-		"naturaleza":               "",
+		"htd":                      asString(syllabusData["propuesta_htd"]),
+		"htc":                      asString(syllabusData["propuesta_htc"]),
+		"hta":                      asString(syllabusData["propuesta_hta"]),
+		"naturaleza":               asString(syllabusData["propuesta_clasificacion"]),
 	}
 }
 

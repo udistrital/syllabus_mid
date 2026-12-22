@@ -74,3 +74,28 @@ type ReasignarRequest struct {
 	FechaLimite      string `json:"fecha_limite"`
 	Observacion      string `json:"observacion"`
 }
+
+// CrearPropuestaRequest es el cuerpo de POST /flujo/crear-propuesta
+type CrearPropuestaRequest struct {
+	Documento              string `json:"documento"`
+	PropuestaNombre        string `json:"propuesta_nombre"`
+	PropuestaCreditos      int    `json:"propuesta_creditos"`
+	PropuestaHTD           int    `json:"propuesta_htd"`
+	PropuestaHTC           int    `json:"propuesta_htc"`
+	PropuestaHTA           int    `json:"propuesta_hta"`
+	PropuestaTipo          string `json:"propuesta_tipo"`
+	PropuestaClasificacion string `json:"propuesta_clasificacion"`
+	PropuestaAreaFormacion string `json:"propuesta_area_formacion"`
+	PropuestaModalidad     string `json:"propuesta_modalidad"`
+	PropuestaCaracter      string `json:"propuesta_caracter"`
+	ProyectoCurricularIds  []int  `json:"proyecto_curricular_ids"`
+	PlanEstudiosIds        []int  `json:"plan_estudios_ids"`
+}
+
+// AsignarPropuestaDocenteRequest es el cuerpo de PUT /flujo/propuesta/{id}/asignar
+type AsignarPropuestaDocenteRequest struct {
+	Documento        string `json:"documento"`
+	DocumentoDocente string `json:"documento_docente"`
+	FechaLimite      string `json:"fecha_limite"`
+	Observacion      string `json:"observacion"`
+}

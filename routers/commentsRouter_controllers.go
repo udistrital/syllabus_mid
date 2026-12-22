@@ -99,6 +99,15 @@ func init() {
 
 	beego.GlobalControllerRouter["github.com/udistrital/syllabus_mid/controllers:FlujoController"] = append(beego.GlobalControllerRouter["github.com/udistrital/syllabus_mid/controllers:FlujoController"],
 		beego.ControllerComments{
+			Method:           "CrearPropuesta",
+			Router:           "/crear-propuesta",
+			AllowHTTPMethods: []string{"post"},
+			MethodParams:     param.Make(),
+			Filters:          nil,
+			Params:           nil})
+
+	beego.GlobalControllerRouter["github.com/udistrital/syllabus_mid/controllers:FlujoController"] = append(beego.GlobalControllerRouter["github.com/udistrital/syllabus_mid/controllers:FlujoController"],
+		beego.ControllerComments{
 			Method:           "BuscarDocente",
 			Router:           "/docente",
 			AllowHTTPMethods: []string{"get"},
@@ -117,9 +126,27 @@ func init() {
 
 	beego.GlobalControllerRouter["github.com/udistrital/syllabus_mid/controllers:FlujoController"] = append(beego.GlobalControllerRouter["github.com/udistrital/syllabus_mid/controllers:FlujoController"],
 		beego.ControllerComments{
+			Method:           "MisPropuestas",
+			Router:           "/mis-propuestas",
+			AllowHTTPMethods: []string{"get"},
+			MethodParams:     param.Make(),
+			Filters:          nil,
+			Params:           nil})
+
+	beego.GlobalControllerRouter["github.com/udistrital/syllabus_mid/controllers:FlujoController"] = append(beego.GlobalControllerRouter["github.com/udistrital/syllabus_mid/controllers:FlujoController"],
+		beego.ControllerComments{
 			Method:           "Pendientes",
 			Router:           "/pendientes",
 			AllowHTTPMethods: []string{"get"},
+			MethodParams:     param.Make(),
+			Filters:          nil,
+			Params:           nil})
+
+	beego.GlobalControllerRouter["github.com/udistrital/syllabus_mid/controllers:FlujoController"] = append(beego.GlobalControllerRouter["github.com/udistrital/syllabus_mid/controllers:FlujoController"],
+		beego.ControllerComments{
+			Method:           "AsignarPropuesta",
+			Router:           "/propuesta/:id/asignar",
+			AllowHTTPMethods: []string{"put"},
 			MethodParams:     param.Make(),
 			Filters:          nil,
 			Params:           nil})
